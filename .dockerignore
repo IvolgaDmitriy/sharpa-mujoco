@@ -1,0 +1,10 @@
+*
+!LICENSE
+!.clang-tidy
+!src/
+!docker/
+!thirdparty/mujoco/CMakeLists.txt
+!thirdparty/sharpa-urdf-usd-xml/wave_01/sharpa_wave_high_fidelity/*/Mujoco/
+!thirdparty/sharpa-urdf-usd-xml/wave_01/sharpa_wave_high_fidelity/*/*.xml
+!thirdparty/sharpa-urdf-usd-xml/wave_01/W01_firmware_joint_limits/*.py
+!thirdparty/sharpa-urdf-usd-xml/*.txt

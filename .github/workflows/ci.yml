@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: C++ format and version checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check PR title
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          bump=$(python3 .github/scripts/pr_version.py "$PR_TITLE")
+          echo "Version change: $bump" >> "$GITHUB_STEP_SUMMARY"
+      - run: python3 -m unittest discover -s .github/scripts
+      - name: Check C++ formatting
+        run: |
+          if ! command -v clang-format-18; then
+            sudo apt-get update
+            sudo apt-get install -y clang-format-18
+          fi
+          make format-check
+
+  test:
+    name: C++, ROS 2 and MuJoCo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make test
+      - run: make lint
+
+  bump:
+    name: Bump ROS package version
+    needs: [checks, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency:
+      group: version-main
+      queue: max
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Find merged PR for this push
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/push_version.py
+      - name: Update version
+        if: steps.pr.outputs.bump != 'none'
+        env:
+          BUMP: ${{ steps.pr.outputs.bump }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git switch --detach FETCH_HEAD
+            if [ -n "$(git log -1 --format=%H --extended-regexp --grep="^Version-Bump-PR: #${PR_NUMBER}$")" ]; then
+              echo "PR #$PR_NUMBER has already been processed" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            version=$(python3 .github/scripts/bump_package.py "$BUMP")
+            git add src/sharpa_mujoco/package.xml
+            git commit -m "chore: bump version to $version" -m "Version-Bump-PR: #$PR_NUMBER"
+            if git push origin HEAD:main; then
+              echo "Updated version to $version for PR #$PR_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Push failed; retrying against the latest main (attempt $attempt/5)" >&2
+          done
+          echo "Could not update main after five attempts; rerun this workflow after fixing the error." >&2
+          exit 1

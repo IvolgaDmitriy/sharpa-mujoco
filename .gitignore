@@ -1,0 +1,33 @@
+# colcon
+/build/
+/install/
+/log/
+
+# Артефакты сборки C++ под Linux
+*.d
+*.o
+*.gch
+*.pch
+*.so
+*.so.*
+*.a
+*.out
+*.dwo
+
+# CMake
+[Bb]uild-*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+
+# Локальный кэш и результаты тестов
+/.cache/
+/results/
+*.log
+
+# Python
+__pycache__/
+*.pyc
