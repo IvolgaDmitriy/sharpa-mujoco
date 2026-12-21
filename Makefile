@@ -25,20 +25,21 @@ lint: init
 
 help:
 	@printf '%s\n' \
-		'make init          Скачать модель W01' \
-		'make build         Собрать Docker-образ и запустить тесты C++' \
-		'make format        Отформатировать C++ через clang-format-18' \
-		'make format-check  Проверить форматирование C++' \
-		'make lint          Запустить clang-tidy-18 в Docker' \
-		'make run           Запустить эмулятор с окном MuJoCo' \
-		'make run-headless  Запустить без окна (--no-viewer)' \
-		'make fingers       Поочерёдно согнуть пальцы' \
-		'make gestures      Переместить базу и показать жесты (mobile)' \
-		'make shell         Открыть терминал в работающем контейнере' \
-		'make test          Собрать образ и проверить физику, ROS и viewer' \
-		'make test-sdk      Проверить совместимость с SDK из SDK_DIR' \
+		'make init          Fetch the W01 model' \
+		'make build         Build the Docker image and run the C++ tests' \
+		'make format        Format C++ files with clang-format-18' \
+		'make format-check  Check C++ formatting' \
+		'make lint          Run clang-tidy-18 in Docker' \
+		'make run           Start the emulator with the MuJoCo viewer' \
+		'make run-headless  Start the emulator without the viewer' \
+		'make fingers       Flex each finger in turn' \
+		'make gestures      Move the base and perform gestures (mobile mode)' \
+		'make shell         Open a shell in the running container' \
+		'make test          Build the image and test physics, ROS 2 and the viewer' \
+		'make test-sdk      Check compatibility with the SDK in SDK_DIR' \
 		'' \
-		'По умолчанию MODE=fixed SIDE=right. Для левой руки на подвижной базе:' \
+		'The defaults are MODE=fixed and SIDE=right.' \
+		'For the left hand on a mobile base, run these commands in separate terminals.' \
 		'  make run MODE=mobile SIDE=left' \
 		'  make gestures SIDE=left'
 

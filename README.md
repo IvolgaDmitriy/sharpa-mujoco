@@ -36,3 +36,14 @@ make run     # Open the X11 viewer, or use make run-headless.
 - [Move the base and reset the hand](docs/ros2.md#move-the-base-and-reset)
 - [Connect a C++ controller](docs/ros2.md#controller-integration)
 - [Run the tests](docs/tests.md) and [check Sharpa SDK compatibility](docs/tests.md#sharpa-sdk)
+
+## Disclaimer
+
+**sharpa-mujoco** is an unofficial project. It is not affiliated with or endorsed
+by Sharpa. Sharpa, its affiliates and its licensors retain all rights to the
+Sharpa name, logos, trademarks and the Sharpa Wave W01 product.
+
+The project's original code is provided "as is" under the [MIT License](LICENSE),
+without warranty. To the extent permitted by law, the authors and copyright holders
+accept no liability for claims or damages arising from its use. Third-party
+components retain their own licenses.

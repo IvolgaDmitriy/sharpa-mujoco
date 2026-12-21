@@ -3,7 +3,7 @@
 /install/
 /log/
 
-# Артефакты сборки C++ под Linux
+# C++ build artifacts on Linux
 *.d
 *.o
 *.gch
@@ -23,7 +23,7 @@ cmake_install.cmake
 install_manifest.txt
 compile_commands.json
 
-# Локальный кэш и результаты тестов
+# Local cache and test results
 /.cache/
 /results/
 *.log
