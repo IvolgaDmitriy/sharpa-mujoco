@@ -1,0 +1,10 @@
+Checks: >
+  -*,
+  clang-analyzer-*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  -bugprone-implicit-widening-of-multiplication-result,
+  performance-*
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)src/sharpa_mujoco/(include|src)/'

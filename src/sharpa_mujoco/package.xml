@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>sharpa_mujoco</name>
+  <version>0.1.0</version>
+  <description>MuJoCo emulator for the Sharpa Wave W01 ROS 2 interface</description>
+  <maintainer email="71780547+IvolgaDmitriy@users.noreply.github.com">Ivolga Dmitrii</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>ament_index_cpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>libglfw3-dev</depend>
+  <depend>liblodepng-dev</depend>
+  <test_depend>xvfb</test_depend>
+  <test_depend>xdotool</test_depend>
+  <build_depend>python3</build_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>
