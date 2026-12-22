@@ -76,7 +76,10 @@ Hand::Hand(const std::string& side, bool mobile, Pose initial) {
     q_[i] = m->jnt_qposadr[j];
     v_[i] = m->jnt_dofadr[j];
     actuator_[i] = lookup(m, mjOBJ_ACTUATOR, names[i] + "_ctrl");
-    if (m->actuator_trnid[2 * actuator_[i]] != j || m->jnt_type[j] != mjJNT_HINGE)
+    const int a = actuator_[i];
+    if (m->actuator_trnid[2 * a] != j || m->jnt_type[j] != mjJNT_HINGE ||
+        m->actuator_trntype[a] != mjTRN_JOINT || m->actuator_gear[6 * a] != 1 ||
+        m->actuator_gaintype[a] != mjGAIN_FIXED || m->actuator_biastype[a] != mjBIAS_AFFINE)
       throw std::runtime_error("Unexpected transmission " + names[i]);
   }
   // ROS sample uses two names that differ from the SDK manual and MJCF.
@@ -88,8 +91,8 @@ Hand::Hand(const std::string& side, bool mobile, Pose initial) {
 }
 
 void Hand::reset() {
-  target_.fill(0);
   mj_resetData(m_.get(), d_.get());
+  command(MitCommand{});
   mj_forward(m_.get(), d_.get());
 }
 bool Hand::move(Pose pose) {
@@ -145,15 +148,24 @@ Joints Hand::velocity() const { return read(d_->qvel, v_); }
 Joints Hand::controls() const { return read(d_->ctrl, actuator_); }
 Joints Hand::torque() const { return read(d_->qfrc_actuator, v_); }
 
-bool Hand::command(const Joints& position) {
-  for (double x : position)
-    if (!std::isfinite(x)) return false;
-  target_ = position;
+bool Hand::command(const MitCommand& cmd) {
+  if (!cmd.valid()) return false;
+  q_des_ = cmd.q_des;
+  // MuJoCo evaluates gain * ctrl + bias[0] + bias[1] * q + bias[2] * dq.
+  // Keep ctrl in radians for the viewer and let implicitfast integrate damping.
+  for (int i = 0; i < dofs; ++i) {
+    const int a = actuator_[i];
+    m_->actuator_gainprm[mjNGAIN * a] = cmd.kp[i];
+    auto* bias = m_->actuator_biasprm + mjNBIAS * a;
+    bias[0] = cmd.kd[i] * cmd.dq_des[i] + cmd.feed_forward[i];
+    bias[1] = -cmd.kp[i];
+    bias[2] = -cmd.kd[i];
+  }
   return true;
 }
-void Hand::hold() { command(position()); }
+void Hand::hold() { command(MitCommand{position()}); }
 void Hand::step() {
-  auto ctrl = limited(target_, position());
+  auto ctrl = limited(q_des_, position());
   for (int i = 0; i < dofs; ++i) d_->ctrl[actuator_[i]] = ctrl[i];
   mj_step(m_.get(), d_.get());
   // mj_step leaves world transforms at the beginning of the integration step.

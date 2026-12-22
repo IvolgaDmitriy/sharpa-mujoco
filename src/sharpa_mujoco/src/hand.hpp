@@ -6,10 +6,10 @@
 #include <memory>
 #include <string>
 
+#include "sharpa_mujoco/mit.hpp"
+
 namespace wave {
-constexpr int dofs = 22;
 constexpr int fingers = 5;
-using Joints = std::array<double, dofs>;
 using Point = std::array<double, 3>;
 struct Pose {
   Point xyz{};
@@ -28,7 +28,7 @@ class Hand {
   Point tip(int finger) const;
   std::array<double, 6> wrench(int finger) const;
   void reset();
-  bool command(const Joints& position);
+  bool command(const MitCommand& cmd);
   void hold();
   void step();
   Joints position() const;
@@ -47,6 +47,6 @@ class Hand {
   std::array<int, fingers> distal_;
   std::array<int, fingers> pads_;
   std::array<int, dofs> q_, v_, actuator_;
-  Joints target_{};
+  Joints q_des_{};
 };
 }  // namespace wave

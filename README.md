@@ -11,7 +11,8 @@
 **sharpa-mujoco** uses [MuJoCo](https://mujoco.org/) to emulate the
 [Sharpa Wave W01](https://www.sharpa.com/pages/w01) hand for debugging and testing
 [ROS 2](https://docs.ros.org/en/jazzy/) controllers without physical hardware.
-It supports position control of all 22 joints on either hand with a fixed or moving base.
+It supports [MIT impedance control](docs/ros2.md#joint-commands) of all 22 joints
+on either hand with a fixed or moving base.
 
 The simulation loop and viewer integration are based on
 [unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco).
