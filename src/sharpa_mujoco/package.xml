@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>sharpa_mujoco</name>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <description>MuJoCo emulator for the Sharpa Wave W01 ROS 2 interface</description>
   <maintainer email="71780547+IvolgaDmitriy@users.noreply.github.com">Ivolga Dmitrii</maintainer>
   <license>MIT</license>
