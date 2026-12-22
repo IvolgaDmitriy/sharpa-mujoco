@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -40,11 +41,11 @@ int main(int argc, char** argv) {
                         {-0.1, 0.04, -0.02, 0, -0.28, 0, 0.96},
                         {0., 0., 0., 0., 0., 0., 1.}};
   const char* labels[] = {"point", "V", "open"};
-  std::vector<float> fingers(22);
+  wave::Joints fingers{};
   for (int k = 0; k < 3; ++k) {
     const Pose start = from;
     const auto& goal = stops[k];
-    std::vector<float> gesture(22);
+    wave::Joints gesture{};
     for (int i : {9, 13, 18}) {
       if (k == 2 || (k == 1 && i == 9)) continue;
       gesture[i] = 0.72;
@@ -80,11 +81,11 @@ int main(int argc, char** argv) {
         q.w = x[6] / norm;
         pub->publish(msg);
       }
-      auto target = fingers;
+      wave::MitCommand cmd;
       const double blend = std::clamp((n - 100) / 50., 0., 1.);
-      for (int i = 0; i < 22; ++i)
-        target[i] = static_cast<float>(fingers[i] + blend * (gesture[i] - fingers[i]));
-      const auto result = device.set_joint_position(target);
+      for (int i = 0; i < wave::dofs; ++i)
+        cmd.q_des[i] = fingers[i] + blend * (gesture[i] - fingers[i]);
+      const auto result = device.set_mit_control(cmd);
       if (result.code) {
         RCLCPP_ERROR(node->get_logger(), "%s: %s", labels[k], result.message.c_str());
         return 1;

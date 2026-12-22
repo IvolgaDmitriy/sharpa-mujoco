@@ -32,7 +32,7 @@ TEST_P(W01, FixedWorkspace) {
       for (int i = 0; i < dofs; ++i)
         target[i] = std::uniform_real_distribution<double>(lower[i], upper[i])(rng);
     }
-    ASSERT_TRUE(hand.command(target));
+    ASSERT_TRUE(hand.command(MitCommand{target}));
     for (int step = 0; step < 125; ++step) hand.step();
     check_pose(hand.base(), mount);
     for (int f = 0; f < fingers; ++f) {
@@ -71,7 +71,7 @@ TEST_P(W01, OneFingerAtATime) {
       Joints target{};
       for (int i = offsets[f]; i < offsets[f + 1]; ++i)
         target[i] = s * std::min(0.55, upper[i] * 0.4);
-      ASSERT_TRUE(hand.command(target));
+      ASSERT_TRUE(hand.command(MitCommand{target}));
       hand.step();
       check_pose(hand.base(), mount);
       excursion = std::max(excursion, mju_dist3(start.data(), hand.tip(f).data()));
@@ -119,7 +119,7 @@ TEST_P(W01, MobileGestures) {
       gesture[end - 2] = 1.0;
       gesture[end - 1] = 0.65;
     }
-    ASSERT_TRUE(hand.command(gesture));
+    ASSERT_TRUE(hand.command(MitCommand{gesture}));
     for (int n = 0; n < 250; ++n) hand.step();
     check_pose(hand.base(), stops[k]);
     for (int i = 0; i < dofs; ++i)
@@ -131,13 +131,62 @@ TEST_P(W01, MobileGestures) {
   EXPECT_EQ(hand.position(), Joints{});
 }
 
+TEST_P(W01, MitTorque) {
+  Hand hand(GetParam(), false, mount);
+  MitCommand cmd;
+  for (int i = 0; i < dofs; ++i) {
+    cmd.q_des[i] = 0.002 * (i + 1);
+    cmd.dq_des[i] = -0.02 * i;
+    cmd.kp[i] = 2. + 0.1 * i;
+    cmd.kd[i] = 0.05 + 0.001 * i;
+    cmd.feed_forward[i] = 0.01 * (i - 10);
+  }
+  cmd.q_des[5] = 3.;
+  cmd.kp[8] = cmd.kd[8] = 0.;
+  ASSERT_TRUE(hand.command(cmd));
+  for (int n = 0; n < 10; ++n) {
+    const auto target = limited(cmd.q_des, hand.position());
+    hand.step();
+    const auto q = hand.position(), dq = hand.velocity(), tau = hand.torque();
+    for (int i = 0; i < dofs; ++i) {
+      const double expected = cmd.kp[i] * (target[i] - q[i]) + cmd.kd[i] * (cmd.dq_des[i] - dq[i]) +
+                              cmd.feed_forward[i];
+      EXPECT_NEAR(tau[i], expected, 1e-10) << hand.names[i];
+    }
+  }
+  const auto held = limited(hand.position(), hand.position());
+  hand.hold();
+  hand.step();
+  const MitCommand defaults;
+  for (int i = 0; i < dofs; ++i) {
+    EXPECT_NEAR(
+        hand.torque()[i],
+        defaults.kp[i] * (held[i] - hand.position()[i]) - defaults.kd[i] * hand.velocity()[i],
+        1e-10);
+  }
+  ASSERT_TRUE(hand.command(cmd));
+  hand.reset();
+  EXPECT_EQ(hand.torque(), Joints{});
+}
+
 TEST_P(W01, InputValidation) {
   Hand hand(GetParam(), true, mount);
   EXPECT_FALSE(hand.move({{}, {0, 0, 0, 0}}));
   EXPECT_FALSE(hand.move({{NAN, 0, 0}, {1, 0, 0, 0}}));
+  for (auto field : {&MitCommand::q_des, &MitCommand::dq_des, &MitCommand::kp, &MitCommand::kd,
+                     &MitCommand::feed_forward}) {
+    MitCommand cmd;
+    (cmd.*field)[2] = INFINITY;
+    EXPECT_FALSE(hand.command(cmd));
+    (cmd.*field)[2] = NAN;
+    EXPECT_FALSE(hand.command(cmd));
+  }
+  for (auto gain : {&MitCommand::kp, &MitCommand::kd}) {
+    MitCommand cmd;
+    (cmd.*gain)[2] = -1.;
+    EXPECT_FALSE(hand.command(cmd));
+  }
   Joints target{};
-  target[2] = INFINITY;
-  EXPECT_FALSE(hand.command(target));
   target.fill(5.);
   auto clipped = limited(target, {});
   for (int i = 0; i < dofs; ++i) EXPECT_LE(clipped[i], upper[i]);

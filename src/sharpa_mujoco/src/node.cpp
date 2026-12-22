@@ -9,9 +9,11 @@
 #include <thread>
 
 #include "hand.hpp"
+#include "sharpa_mujoco/msg/mit_command.hpp"
 #include "viewer.hpp"
 
 namespace wave {
+using MitMessage = sharpa_mujoco::msg::MitCommand;
 using JointState = sensor_msgs::msg::JointState;
 using Base = geometry_msgs::msg::PoseStamped;
 using Wrench = geometry_msgs::msg::WrenchStamped;
@@ -47,16 +49,13 @@ class Emulator : public rclcpp::Node {
       force_pub_[i] = create_publisher<Wrench>(forces_[i].header.frame_id + "/force6d", 1);
     }
     joint_sub_ =
-        create_subscription<JointState>(ns + "joint_commands", 1, [this](const JointState& msg) {
+        create_subscription<MitMessage>(ns + "joint_commands", 1, [this](const MitMessage& msg) {
           if (paused_.data) return;
-          if (msg.position.size() == dofs && (msg.name.empty() || msg.name == joint_.name)) {
-            Joints q;
-            std::copy_n(msg.position.begin(), dofs, q.begin());
-            if (hand_->command(q)) {
-              active_ = true;
-              last_command_time_ = hand_->data()->time;
-              return;
-            }
+          if ((msg.name.empty() || msg.name == joint_.name) &&
+              hand_->command({msg.q_des, msg.dq_des, msg.kp, msg.kd, msg.feed_forward})) {
+            active_ = true;
+            last_command_time_ = hand_->data()->time;
+            return;
           }
           RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Invalid W01 joint command");
         });
@@ -141,7 +140,10 @@ class Emulator : public rclcpp::Node {
                       hand_->data()->time);
         }
         // Native reset and history navigation can move simulation time backwards.
-        if (hand_->data()->time < previous_time) active_ = false;
+        if (hand_->data()->time < previous_time) {
+          active_ = false;
+          hand_->command(MitCommand{hand_->controls()});
+        }
         executor.spin_some();
         if (paused) {
           step_budget = 0.;
@@ -156,7 +158,7 @@ class Emulator : public rclcpp::Node {
             step_budget -= timestep;
             // The ROS controller owns the actuators while its commands are fresh.
             // Otherwise use Simulate's Control sliders in the same SDK order.
-            if (sim && !active_) hand_->command(hand_->controls());
+            if (sim && !active_) hand_->command(MitCommand{hand_->controls()});
             if (active_ && timeout_.count() &&
                 hand_->data()->time - last_command_time_ >
                     std::chrono::duration<double>(timeout_).count()) {
@@ -220,7 +222,7 @@ class Emulator : public rclcpp::Node {
   Base base_;
   std::array<Wrench, fingers> forces_;
   rclcpp::Publisher<JointState>::SharedPtr joint_pub_;
-  rclcpp::Subscription<JointState>::SharedPtr joint_sub_;
+  rclcpp::Subscription<MitMessage>::SharedPtr joint_sub_;
   rclcpp::Publisher<Base>::SharedPtr base_pub_;
   rclcpp::Subscription<Base>::SharedPtr base_sub_;
   std::array<rclcpp::Publisher<Wrench>::SharedPtr, fingers> force_pub_;
